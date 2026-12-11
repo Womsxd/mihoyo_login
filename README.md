@@ -31,18 +31,6 @@ python3 qr_login.py
 
 实测签到接口并不校验请求里的 `x-rpc-device_id`（换成一个无关的随机 ID 也能签到成功），但**仍建议把脚本打印的 `account` 与 `device` 段写进主签到程序 MihoyoBBSTools 的配置文件**，让登录和签到共用同一套设备档案，以降低被风控的概率。
 
-MihoyoBBSTools 的字段定义见其仓库的 `config/config.yaml.example`，对应关系是：
-
-| 本脚本输出 | MihoyoBBSTools 配置字段 | 说明 |
-| --- | --- | --- |
-| `account.cookie` | `account.cookie` | 脚本已拼好 V2 凭据（`ltoken_v2` / `cookie_token_v2` / `stoken` / `stuid` / `mid`） |
-| `account.stuid` | `account.stuid` | 账号 ID |
-| `account.stoken` | `account.stoken` | SToken |
-| `account.mid` | `account.mid` | 账号 mid |
-| `device.id` | `device.id` | 该字段留空时主程序会随机生成，所以这里要固定填 |
-| `device.name` / `device.model` | `device.name` / `device.model` | 与 `device.id` 成套 |
-| `device.fp` | `device.fp` | 脚本向官方接口申请的 device_fp |
-
 也就是脚本打印的这两段可以整体贴过去：
 
 ```yaml
