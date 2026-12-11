@@ -31,25 +31,25 @@ python3 qr_login.py
 
 实测签到接口并不校验请求里的 `x-rpc-device_id`（换成一个无关的随机 ID 也能签到成功），但**仍建议把脚本打印的 `account` 与 `device` 段写进主签到程序 MihoyoBBSTools 的配置文件**，让登录和签到共用同一套设备档案，以降低被风控的概率。
 
-脚本运行结束会按 `config.yaml` 的格式打印出这两段，照着抄进配置文件即可：
+脚本运行结束会按 `config.yaml` 的格式打印出这两段，照着抄进配置文件即可（下面的值用 `*` 代表）：
 
 ```yaml
 account:
-  cookie: "ltoken_v2=...;cookie_token_v2=...;stoken=v2_...;stuid=...;mid=..."
-  stuid: "..."
-  stoken: "v2_..."
-  mid: "..."
+  cookie: "ltoken_v2=****;cookie_token_v2=****;…;stoken=v2_****;stuid=****;mid=****;"
+  stuid: "****"
+  stoken: "v2_****"
+  mid: "****"
 device:
   name: "Xiaomi MI 6"
   model: "Mi 6"
-  id: "8F14E45FCEEA167A5A36DEDD4BEA2543"
-  fp: "38d7ef1a2b3c4"
+  id: "************************************"
+  fp: "*************"
 ```
 
 第一次登录时就把设备 ID 定下来，脚本会连同 device_fp 一起打印：
 
 ```bash
-python3 qr_login.py --device-id 8F14E45FCEEA167A5A36DEDD4BEA2543
+python3 qr_login.py --device-id "********"
 ```
 
 之后每次重新扫码都用同一个 `--device-id`，主程序那边的 `device` 段不用再改。
