@@ -90,8 +90,8 @@ def request_device_fp(device: dict) -> str:
     """
     说明:
         向服务器申请一枚 device_fp
-        签到等接口会校验设备指纹，随机串不被接受，这里直接走官方接口现申请；
-        申请失败不影响登录，只是后续请求不带这个头。
+        签到等接口并不强制校验设备指纹（实测不带也能签到），但带上一枚由官方接口
+        签发的 fp 更接近真实客户端；申请失败不影响登录，只是后续请求不带这个头。
     参数:
         :param device: 设备信息（id / name / model）
     返回:
@@ -224,7 +224,7 @@ def login_by_app(device: dict, qr_path: str = "code.png") -> Tuple[str, str, str
     """
     说明:
         米游社 App 扫码登录，拿到 SToken
-        这条链路不走 hk4e 的游戏二维码接口，不会出现 -3503 的风控报错。
+        这条链路不走 hk4e 的游戏二维码接口，不会触发 -3503 那类风控报错。
     参数:
         :param device: 设备信息
         :param qr_path: 二维码图片保存路径
@@ -374,12 +374,12 @@ def print_result(account_id: str, mid: str, stoken: str, ltoken: Optional[str],
     print(f"  fp: \"{device.get('fp', '')}\"")
     print("========================================")
     print("")
-    print("提示：设备 ID 建议固定保存，登录和后续签到使用同一个设备 ID 成功率更高。")
+    print("提示：建议把这套 device 字段写进主签到程序的配置，登录与签到使用同一套设备档案，降低风控概率。")
 
 
 def main():
     parser = argparse.ArgumentParser(description="米游社扫码登录获取 SToken")
-    parser.add_argument("--device-id", default="", help="设备 ID，留空则随机生成；重复登录建议固定同一个值")
+    parser.add_argument("--device-id", default="", help="设备 ID，留空则随机生成；建议固定一个值并写进主签到程序的配置")
     parser.add_argument("--device-name", default=DEVICE_NAME, help="设备名称")
     parser.add_argument("--device-model", default=DEVICE_MODEL, help="设备型号")
     parser.add_argument("--no-fp", action="store_true", help="不申请 device_fp")
