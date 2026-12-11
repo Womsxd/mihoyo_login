@@ -360,7 +360,7 @@ def print_result(account_id: str, mid: str, stoken: str, ltoken: Optional[str],
         return
 
     print("")
-    print("========== 复制到 config.yaml ==========")
+    print("============ 复制到 config.yaml ============")
     print("account:")
     print(f"  cookie: \"{cookie}\"")
     print(f"  stuid: \"{account_id}\"")
@@ -372,14 +372,16 @@ def print_result(account_id: str, mid: str, stoken: str, ltoken: Optional[str],
     print(f"  model: \"{device['model']}\"")
     print(f"  id: \"{device['id']}\"")
     print(f"  fp: \"{device.get('fp', '')}\"")
-    print("========================================")
+    print("==========================================")
     print("")
-    print("提示：建议把这套 device 字段写进主签到程序的配置，登录与签到使用同一套设备档案，降低风控概率。")
+    print("提示：把上面的 account 与 device 段写进 MihoyoBBSTools 的 config.yaml，")
+    print("      account.cookie / stuid / stoken / mid 与 device.name / model / id / fp")
+    print("      一一对应，登录与签到共用同一套设备档案可以降低风控概率。")
 
 
 def main():
     parser = argparse.ArgumentParser(description="米游社扫码登录获取 SToken")
-    parser.add_argument("--device-id", default="", help="设备 ID，留空则随机生成；建议固定一个值并写进主签到程序的配置")
+    parser.add_argument("--device-id", default="", help="设备 ID，留空则随机生成；建议固定一个值，填进主签到程序的 device.id")
     parser.add_argument("--device-name", default=DEVICE_NAME, help="设备名称")
     parser.add_argument("--device-model", default=DEVICE_MODEL, help="设备型号")
     parser.add_argument("--no-fp", action="store_true", help="不申请 device_fp")
