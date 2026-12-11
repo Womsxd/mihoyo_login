@@ -5,13 +5,11 @@ import random
 import argparse
 from string import ascii_letters, digits
 from qrcode.main import QRCode
-from qrcode.image.styledpil import StyledPilImage
-from typing import Optional, Tuple, TypedDict, Literal
+from typing import Optional, Tuple
 from io import StringIO
 import logging
 import uuid
 import hashlib
-from copy import deepcopy
 
 # 米游社 App 的版本，必须和 Salt 配套
 APP_VERSION = "2.117.0"
@@ -26,29 +24,7 @@ DEVICE_MODEL = "MI 6"
 DEVICE_SYS_VERSION = "12"
 SALT_6X = "t0qEgfub6cvueAPgR5m9aQWWVciEer7v"
 
-HEADERS_QRCODE_API = {
-    "x-rpc-app_version": APP_VERSION,
-    "DS": None,
-    "x-rpc-aigis": "",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-    "x-rpc-game_biz": "bbs_cn",
-    "x-rpc-sys_version": "12",
-    "x-rpc-device_id": uuid.uuid4().hex,
-    "x-rpc-device_name": DEVICE_NAME,
-    "x-rpc-device_model": DEVICE_MODEL,
-    "x-rpc-app_id": "bll8iq97cem8",
-    "x-rpc-client_type": "4",
-    "User-Agent": "okhttp/4.9.3",
-}
-
-TOKEN_BY_GAME_TOKEN_URL = (
-    "https://api-takumi.mihoyo.com/account/ma-cn-session/app/getTokenByGameToken"
-)
-CHECK_QR_URL = "https://hk4e-sdk.mihoyo.com/hk4e_cn/combo/panda/qrcode/query"
-QR_URL = "https://hk4e-sdk.mihoyo.com/hk4e_cn/combo/panda/qrcode/fetch"
-
-# 米游社 App 扫码（passport），不会经过 hk4e 的游戏二维码接口
+# 米游社 App 扫码（passport）
 APP_QR_CREATE_URL = "https://passport-api.mihoyo.com/account/ma-cn-passport/app/createQRLogin"
 APP_QR_QUERY_URL = "https://passport-api.mihoyo.com/account/ma-cn-passport/app/queryQRLoginStatus"
 # 用 SToken 换 LToken / CookieToken（V2 换票）
@@ -61,53 +37,6 @@ log.basicConfig(
     level=logging.INFO,
     format='%(asctime)s %(levelname)s %(message)s',
     datefmt='%Y-%m-%dT%H:%M:%S')
-
-
-class PayloadRaw(TypedDict):
-    uid: str
-    """用户ID"""
-    token: str
-    """游戏Token"""
-
-
-class PayLoad(TypedDict):
-    proto: Literal["Account", "Raw"]
-    raw: PayloadRaw
-    ext: str
-
-
-class CheckQRResult(TypedDict):
-    stat: str
-    """状态"""
-    payload: PayLoad
-    realname_info: dict
-
-
-class StokenDataTokenResult(TypedDict):
-    token_type: int
-    """SToken类型"""
-    token: str
-    """SToken"""
-
-
-class StokenDataUserInfoResult(TypedDict):
-    aid: str
-    """用户ID"""
-    mid: str
-    """用户代号"""
-
-
-class StokenDataResult(TypedDict):
-    token: StokenDataTokenResult
-    user_info: StokenDataUserInfoResult
-    realname_info: dict
-    need_realperson: bool
-
-
-class StokenResult(TypedDict):
-    retcode: int
-    message: str
-    data: StokenDataResult
 
 
 def get_ds2(query: str = "", body: str = "") -> str:
@@ -138,59 +67,6 @@ def get_ds_passport(body: str) -> str:
     return f"{i},{r},{c}"
 
 
-def get_qr_url() -> Tuple[str, str, str, str]:
-    """
-    说明:
-        获取二维码URL
-    """
-    app_id = "1"
-    device = "".join(random.choices((ascii_letters + digits), k=64))
-    _json = {
-        "app_id": app_id,
-        "device": device,
-    }
-    response = httpx.post(QR_URL, json=_json)
-    result = response.json()
-    data = result["data"]
-    qr_url: str = data["url"]
-    ticket = qr_url.split("ticket=")[1]
-    return qr_url, app_id, ticket, device
-
-
-def check_login(app_id: str, ticket: str, device: str):
-    """
-    说明:
-        检查二维码登录状态
-    参数:
-        :param app_id: 来自`get_qr_url`的`_json`
-        :param ticket: 来自`get_qr_url`
-        :param device: 设备ID
-    """
-    # {'stat': 'Init', 'payload': {'proto': 'Raw', 'raw': '', 'ext': ''}, 'realname_info': None}
-    # {'stat': 'Scanned', 'payload': {'proto': 'Raw', 'raw': '', 'ext': ''}, 'realname_info': None}
-    # {'stat': 'Confirmed', 'payload': {'proto': 'Account', 'raw': '{"uid":"","token":""}', 'ext': ''}, 'realname_info': None}
-    while True:
-        _json = {"app_id": app_id, "ticket": ticket, "device": device}
-        response = httpx.post(CHECK_QR_URL, json=_json)
-        result = response.json()
-        data: CheckQRResult = result["data"]
-        # match python>=3.10
-        if data["stat"] == "Init":
-            log.info("等待扫码")
-        elif data["stat"] == "Scanned":
-            log.info("等待确认")
-        elif data["stat"] == "Confirmed":
-            log.info("登录成功")
-            raw = json.loads(data["payload"]["raw"])
-            game_token = raw["token"]
-            uid = raw["uid"]
-            return uid, game_token
-        else:
-            log.error("未知的状态")
-            raise ValueError("未知的状态")
-        time.sleep(1)
-
-
 def show_qrcode(qr_url: str, path: str = "code.png"):
     """
     说明:
@@ -208,28 +84,6 @@ def show_qrcode(qr_url: str, path: str = "code.png"):
     f.seek(0)
     print(f.read())
     log.info(f"二维码已保存到 {path}")
-
-
-def get_stoken_by_game_token(uid: str, game_token: str):
-    """
-    说明:
-        获取stoken
-    参数:
-        :param uid: 用户ID
-        :param game_token: 游戏Token
-    """
-    headers = deepcopy(HEADERS_QRCODE_API)
-    _json = {"account_id": int(uid), "game_token": game_token}
-    headers["DS"] = get_ds2(body=json.dumps(_json))
-    response = httpx.post(
-        TOKEN_BY_GAME_TOKEN_URL,
-        headers=headers,
-        json=_json,
-    )
-    result: StokenResult = response.json()
-    data = result["data"]
-    mid = data["user_info"]["mid"]
-    return mid, data["token"]["token"]
 
 
 def request_device_fp(device: dict) -> str:
@@ -525,12 +379,6 @@ def print_result(account_id: str, mid: str, stoken: str, ltoken: Optional[str],
 
 def main():
     parser = argparse.ArgumentParser(description="米游社扫码登录获取 SToken")
-    parser.add_argument(
-        "--mode",
-        choices=["app", "game"],
-        default="app",
-        help="app 为米游社 App 扫码（默认，不走 hk4e 接口，不会遇到 -3503）；game 为原游戏扫码链路",
-    )
     parser.add_argument("--device-id", default="", help="设备 ID，留空则随机生成；重复登录建议固定同一个值")
     parser.add_argument("--device-name", default=DEVICE_NAME, help="设备名称")
     parser.add_argument("--device-model", default=DEVICE_MODEL, help="设备型号")
@@ -549,14 +397,7 @@ def main():
     if not args.no_fp:
         device["fp"] = request_device_fp(device)
 
-    if args.mode == "app":
-        stoken, account_id, mid = login_by_app(device, args.qr_path)
-    else:
-        qr_url, app_id, ticket, qr_device = get_qr_url()
-        show_qrcode(qr_url, args.qr_path)
-        uid, game_token = check_login(app_id, ticket, qr_device)
-        mid, stoken = get_stoken_by_game_token(uid, game_token)
-        account_id = uid
+    stoken, account_id, mid = login_by_app(device, args.qr_path)
 
     ltoken = None
     cookie_token = None
